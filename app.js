@@ -24,13 +24,15 @@ function setMsg(el, text, kind = "") {
 // ============================================================
 // LOGIN
 // ============================================================
-let loginEmail = "";
+// Remember the email so it survives the page reloading while you check Mail
+try { $("login-email").value = localStorage.getItem("loginEmail") || ""; } catch (_) {}
 
 // Step A: send the magic link / code email
 $("login-form").addEventListener("submit", async (e) => {
   e.preventDefault();
-  loginEmail = $("login-email").value.trim();
-  const btn = e.submitter;
+  const loginEmail = $("login-email").value.trim();
+  try { localStorage.setItem("loginEmail", loginEmail); } catch (_) {}
+  const btn = $("send-btn");
   btn.disabled = true;
   setMsg($("login-msg"), "Sending...");
 
@@ -43,17 +45,21 @@ $("login-form").addEventListener("submit", async (e) => {
   if (error) {
     setMsg($("login-msg"), "Could not send email: " + error.message, "error");
   } else {
-    setMsg($("login-msg"), "Email sent to " + loginEmail + ".", "ok");
-    $("code-form").hidden = false;
-    $("login-code").focus();
+    setMsg($("login-msg"), "Email sent to " + loginEmail + ". Check your inbox.", "ok");
   }
 });
 
 // Step B (optional): type the code from the email instead of tapping the link
 $("code-form").addEventListener("submit", async (e) => {
   e.preventDefault();
-  const token = $("login-code").value.trim();
-  const { error } = await db.auth.verifyOtp({ email: loginEmail, token, type: "email" });
+  const email = $("login-email").value.trim();
+  const token = $("login-code").value.replace(/\s/g, "");
+  if (!email) return setMsg($("login-msg"), "Type your email above first.", "error");
+  if (!token) return setMsg($("login-msg"), "Type the code from the email.", "error");
+  $("code-btn").disabled = true;
+  setMsg($("login-msg"), "Checking code...");
+  const { error } = await db.auth.verifyOtp({ email, token, type: "email" });
+  $("code-btn").disabled = false;
   if (error) setMsg($("login-msg"), "That code didn't work: " + error.message, "error");
 });
 
@@ -69,7 +75,7 @@ db.auth.onAuthStateChange((_event, session) => {
     showScreen("list");
   } else {
     $("signout-btn").hidden = true;
-    $("code-form").hidden = true;
+    $("login-code").value = "";
     setMsg($("login-msg"), "");
     showScreen("login");
   }

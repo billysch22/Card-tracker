@@ -21,15 +21,15 @@
       <form id="login-form">
         <label for="login-email">Email</label>
         <input id="login-email" type="email" autocomplete="email" inputmode="email" required>
-        <button type="submit" class="btn-primary">Send sign-in email</button>
+        <button type="submit" class="btn-primary" id="send-btn">Send sign-in email</button>
       </form>
 
-      <form id="code-form" hidden>
-        <p>Check your email. Tap the link, <strong>or</strong> type the 6-digit code here
-           (the code is easier when using the app from your home screen).</p>
-        <label for="login-code">6-digit code</label>
+      <form id="code-form">
+        <h3>Got the email?</h3>
+        <p>Tap the link in the email, <strong>or</strong> type the code from the email here.</p>
+        <label for="login-code">Code from email</label>
         <input id="login-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="10">
-        <button type="submit" class="btn-primary">Sign in with code</button>
+        <button type="submit" class="btn-primary" id="code-btn">Sign in with code</button>
       </form>
       <p id="login-msg" class="msg" role="status"></p>
     </section>
