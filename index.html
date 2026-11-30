@@ -22,21 +22,26 @@
         every time. Turn off Private Browsing, or in iPhone Settings &gt; Apps &gt; Safari
         turn off "Block All Cookies".
       </p>
-      <p>Enter your email. We'll send you a sign-in link and a 6-digit code.</p>
       <form id="login-form">
         <label for="login-email">Email</label>
-        <input id="login-email" type="email" autocomplete="email" inputmode="email" required>
-        <button type="submit" class="btn-primary" id="send-btn">Send sign-in email</button>
+        <input id="login-email" type="email" autocomplete="username" inputmode="email" required>
+        <label for="login-password">Password</label>
+        <input id="login-password" type="password" autocomplete="current-password" required>
+        <button type="submit" class="btn-primary" id="login-btn">Sign in</button>
       </form>
-
-      <form id="code-form">
-        <h3>Got the email?</h3>
-        <p>Tap the link in the email, <strong>or</strong> type the code from the email here.</p>
-        <label for="login-code">Code from email</label>
-        <input id="login-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="10">
-        <button type="submit" class="btn-primary" id="code-btn">Sign in with code</button>
-      </form>
+      <button type="button" id="forgot-btn" class="btn-link">Forgot password, or need to set one?</button>
       <p id="login-msg" class="msg" role="status"></p>
+    </section>
+
+    <!-- Screen 1b: Choose a new password (after tapping the email link) -->
+    <section id="screen-newpass" class="screen" hidden>
+      <h2>Choose a password</h2>
+      <form id="newpass-form">
+        <label for="new-password">New password (at least 8 characters)</label>
+        <input id="new-password" type="password" autocomplete="new-password" minlength="8" required>
+        <button type="submit" class="btn-primary" id="newpass-btn">Save password</button>
+      </form>
+      <p id="newpass-msg" class="msg" role="status"></p>
     </section>
 
     <!-- Screen 2: Collection list -->

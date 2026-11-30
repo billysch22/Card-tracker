@@ -103,3 +103,9 @@ button:disabled { opacity: 0.6; }
 .tag.status-collection { border-color: var(--accent); }
 .tag.status-for-sale   { border-color: #c77700; }
 .tag.status-sold       { border-color: var(--muted); }
+
+.btn-link {
+  background: none; border: none; color: var(--accent);
+  text-decoration: underline; font-weight: 600;
+  min-height: 48px; padding: 8px 0; margin-top: 8px;
+}

@@ -24,6 +24,9 @@ function setMsg(el, text, kind = "") {
 // ============================================================
 // LOGIN
 // ============================================================
+// Did we arrive from a "set your password" email link?
+let settingPassword = window.location.hash.includes("type=recovery");
+
 // Check that the browser lets us save the login on this device
 try {
   localStorage.setItem("storageTest", "1");
@@ -32,43 +35,43 @@ try {
   $("storage-warning").hidden = false;
 }
 
-// Remember the email so it survives the page reloading while you check Mail
-try { $("login-email").value = localStorage.getItem("loginEmail") || ""; } catch (_) {}
-
-// Step A: send the magic link / code email
+// Sign in with email + password
 $("login-form").addEventListener("submit", async (e) => {
   e.preventDefault();
-  const loginEmail = $("login-email").value.trim();
-  try { localStorage.setItem("loginEmail", loginEmail); } catch (_) {}
-  const btn = $("send-btn");
-  btn.disabled = true;
-  setMsg($("login-msg"), "Sending...");
-
-  const { error } = await db.auth.signInWithOtp({
-    email: loginEmail,
-    options: { emailRedirectTo: window.location.origin + window.location.pathname },
+  $("login-btn").disabled = true;
+  setMsg($("login-msg"), "Signing in...");
+  const { error } = await db.auth.signInWithPassword({
+    email: $("login-email").value.trim(),
+    password: $("login-password").value,
   });
-
-  btn.disabled = false;
-  if (error) {
-    setMsg($("login-msg"), "Could not send email: " + error.message, "error");
-  } else {
-    setMsg($("login-msg"), "Email sent to " + loginEmail + ". Check your inbox.", "ok");
-  }
+  $("login-btn").disabled = false;
+  if (error) setMsg($("login-msg"), "Could not sign in: " + error.message, "error");
 });
 
-// Step B (optional): type the code from the email instead of tapping the link
-$("code-form").addEventListener("submit", async (e) => {
-  e.preventDefault();
+// Forgot password: email a link that opens the "Choose a password" screen
+$("forgot-btn").addEventListener("click", async () => {
   const email = $("login-email").value.trim();
-  const token = $("login-code").value.replace(/\s/g, "");
-  if (!email) return setMsg($("login-msg"), "Type your email above first.", "error");
-  if (!token) return setMsg($("login-msg"), "Type the code from the email.", "error");
-  $("code-btn").disabled = true;
-  setMsg($("login-msg"), "Checking code...");
-  const { error } = await db.auth.verifyOtp({ email, token, type: "email" });
-  $("code-btn").disabled = false;
-  if (error) setMsg($("login-msg"), "That code didn't work: " + error.message, "error");
+  if (!email) return setMsg($("login-msg"), "Type your email above first, then tap this again.", "error");
+  setMsg($("login-msg"), "Sending...");
+  const { error } = await db.auth.resetPasswordForEmail(email, {
+    redirectTo: window.location.origin + window.location.pathname,
+  });
+  if (error) setMsg($("login-msg"), "Could not send email: " + error.message, "error");
+  else setMsg($("login-msg"), "Check your email for a link to set your password.", "ok");
+});
+
+// Save the new password
+$("newpass-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  $("newpass-btn").disabled = true;
+  const { error } = await db.auth.updateUser({ password: $("new-password").value });
+  $("newpass-btn").disabled = false;
+  if (error) return setMsg($("newpass-msg"), "Could not save: " + error.message, "error");
+  settingPassword = false;
+  $("new-password").value = "";
+  alert("Password saved. Use it to sign in on your other devices.");
+  showScreen("list");
+  loadCards();
 });
 
 $("signout-btn").addEventListener("click", async () => {
@@ -175,14 +178,20 @@ $("card-list").addEventListener("click", (e) => {
 });
 
 // ---- React whenever the user signs in or out ----
-db.auth.onAuthStateChange((_event, session) => {
+db.auth.onAuthStateChange((event, session) => {
+  if (event === "PASSWORD_RECOVERY") settingPassword = true;
   if (session) {
     $("signout-btn").hidden = false;
-    showScreen("list");
-    loadCards();
+    if (settingPassword) {
+      showScreen("newpass");
+    } else if ($("screen-list").hidden) {
+      showScreen("list");
+      loadCards();
+    }
   } else {
     $("signout-btn").hidden = true;
-    $("login-code").value = "";
+    settingPassword = false;
+    $("login-password").value = "";
     setMsg($("login-msg"), "");
     showScreen("login");
   }
