@@ -27,6 +27,11 @@ create table if not exists public.cards (
 
 create index if not exists cards_user_id_idx on public.cards (user_id);
 
+-- Let signed-in users use the table at all (newer Supabase projects
+-- don't do this automatically). Row level security below still limits
+-- each user to their own rows. Signed-out visitors get nothing.
+grant select, insert, update, delete on table public.cards to authenticated;
+
 -- 2. Row level security: each user sees only their own cards
 alter table public.cards enable row level security;
 
