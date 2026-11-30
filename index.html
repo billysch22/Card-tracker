@@ -66,6 +66,77 @@
       <ul id="card-list" class="card-list"></ul>
     </section>
 
+    <!-- Screen 3: Add card (step 5 reuses this form for editing) -->
+    <section id="screen-form" class="screen" hidden>
+      <button type="button" class="btn-small back-btn">&larr; Back</button>
+      <h2 id="form-title">Add card</h2>
+
+      <form id="card-form" novalidate>
+        <label for="f-player">Player <span class="req">(required)</span></label>
+        <input id="f-player" type="text" autocapitalize="words" autocomplete="off">
+
+        <label for="f-year">Year</label>
+        <input id="f-year" type="text" autocomplete="off" placeholder="e.g. 2024">
+
+        <label for="f-set">Set</label>
+        <input id="f-set" type="text" autocapitalize="words" autocomplete="off" placeholder="e.g. Panini Prizm">
+
+        <label for="f-type">Card type</label>
+        <input id="f-type" type="text" list="type-options" autocomplete="off" placeholder="e.g. auto, patch auto, rookie">
+        <datalist id="type-options">
+          <option value="base"><option value="auto"><option value="patch auto"><option value="rookie">
+        </datalist>
+
+        <label for="f-numbering">Numbering</label>
+        <input id="f-numbering" type="text" autocomplete="off" placeholder="e.g. 2/3">
+
+        <label for="f-condition">Raw or graded</label>
+        <select id="f-condition">
+          <option value="">Not set</option>
+          <option value="raw">Raw</option>
+          <option value="graded">Graded</option>
+        </select>
+
+        <div id="grade-wrap" hidden>
+          <label for="f-grade">Grade</label>
+          <input id="f-grade" type="text" autocapitalize="characters" autocomplete="off" placeholder="e.g. PSA 10">
+        </div>
+
+        <label for="f-paid">What I paid ($)</label>
+        <input id="f-paid" type="text" autocomplete="off" placeholder="e.g. 45.00">
+
+        <label for="f-status">Status</label>
+        <select id="f-status">
+          <option value="collection">Collection</option>
+          <option value="for sale">For sale</option>
+          <option value="sold">Sold</option>
+        </select>
+
+        <label for="f-notes">Notes</label>
+        <textarea id="f-notes" autocapitalize="sentences"></textarea>
+
+        <h3>Photos (optional)</h3>
+        <div class="photo-pickers">
+          <div class="photo-picker" data-side="front">
+            <img class="photo-preview" alt="Front photo preview" hidden>
+            <label class="btn-photo">Front photo
+              <input type="file" accept="image/*" class="photo-input" hidden>
+            </label>
+            <button type="button" class="btn-link photo-clear" hidden>Remove</button>
+          </div>
+          <div class="photo-picker" data-side="back">
+            <img class="photo-preview" alt="Back photo preview" hidden>
+            <label class="btn-photo">Back photo
+              <input type="file" accept="image/*" class="photo-input" hidden>
+            </label>
+            <button type="button" class="btn-link photo-clear" hidden>Remove</button>
+          </div>
+        </div>
+
+        <button type="submit" class="btn-primary" id="save-btn">Save card</button>
+      </form>
+      <p id="form-msg" class="msg" role="status"></p>
+    </section>
   </main>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>

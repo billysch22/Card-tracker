@@ -68,6 +68,7 @@ $("newpass-form").addEventListener("submit", async (e) => {
   $("newpass-btn").disabled = false;
   if (error) return setMsg($("newpass-msg"), "Could not save: " + error.message, "error");
   settingPassword = false;
+  appStarted = true;
   $("new-password").value = "";
   alert("Password saved. Use it to sign in on your other devices.");
   showScreen("list");
@@ -170,27 +171,212 @@ function statusLabel(s) {
 $("search").addEventListener("input", renderList);
 $("status-filter").addEventListener("change", renderList);
 
-// Placeholders: these screens are built in steps 4 and 5
-$("add-btn").addEventListener("click", () => alert("The Add card screen comes in step 4."));
+// Placeholder: the detail screen is built in step 5
 $("card-list").addEventListener("click", (e) => {
   const row = e.target.closest(".card-row");
   if (row) alert("The card detail screen comes in step 5.");
 });
 
+// ============================================================
+// ADD CARD FORM
+// ============================================================
+let userId = null;                         // set when you sign in
+const chosenPhotos = { front: null, back: null }; // photos picked but not uploaded yet
+
+// Open the form (from the "+ Add card" button)
+$("add-btn").addEventListener("click", () => {
+  resetForm();
+  history.pushState({ screen: "form" }, "");
+  showScreen("form");
+});
+
+// Back button and the iPhone back-swipe both return to the list
+document.querySelectorAll(".back-btn").forEach((b) =>
+  b.addEventListener("click", () => history.back())
+);
+window.addEventListener("popstate", () => {
+  if (userId) showScreen("list");
+});
+
+function resetForm() {
+  $("card-form").reset();
+  $("grade-wrap").hidden = true;
+  setMsg($("form-msg"), "");
+  for (const side of ["front", "back"]) setPhotoPreview(side, null);
+}
+
+// Only show the Grade box when "Graded" is picked
+$("f-condition").addEventListener("change", () => {
+  $("grade-wrap").hidden = $("f-condition").value !== "graded";
+});
+
+// ---- Photo pickers ----
+function picker(side) {
+  return document.querySelector(`.photo-picker[data-side="${side}"]`);
+}
+
+function setPhotoPreview(side, file) {
+  const p = picker(side);
+  const img = p.querySelector(".photo-preview");
+  chosenPhotos[side] = file;
+  if (img.src) URL.revokeObjectURL(img.src);
+  if (file) {
+    img.src = URL.createObjectURL(file);
+    img.hidden = false;
+  } else {
+    img.removeAttribute("src");
+    img.hidden = true;
+    p.querySelector(".photo-input").value = "";
+  }
+  p.querySelector(".photo-clear").hidden = !file;
+}
+
+for (const side of ["front", "back"]) {
+  const p = picker(side);
+  p.querySelector(".photo-input").addEventListener("change", (e) => {
+    const file = e.target.files[0];
+    if (file) setPhotoPreview(side, file);
+  });
+  p.querySelector(".photo-clear").addEventListener("click", () => setPhotoPreview(side, null));
+}
+
+// Shrink a photo to max 1600px wide/tall and save as JPEG (faster upload, less storage)
+function shrinkPhoto(file, maxSize = 1600) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(img.width * scale);
+      canvas.height = Math.round(img.height * scale);
+      canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+      URL.revokeObjectURL(url);
+      canvas.toBlob((blob) => (blob ? resolve(blob) : reject()), "image/jpeg", 0.85);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(); };
+    img.src = url;
+  });
+}
+
+// Upload one photo to your private folder. Returns its storage path.
+async function uploadPhoto(cardId, side, file) {
+  let blob;
+  try { blob = await shrinkPhoto(file); }
+  catch (_) { blob = file; } // if shrinking fails, upload the original
+  const ext = blob.type === "image/jpeg" ? "jpg" : (file.name.split(".").pop() || "jpg");
+  const path = `${userId}/${cardId}-${side}-${Date.now()}.${ext}`;
+  const { error } = await db.storage
+    .from("card-photos")
+    .upload(path, blob, { contentType: blob.type || "image/jpeg" });
+  if (error) throw error;
+  return path;
+}
+
+// ---- Read the form. Blank boxes become empty (null), never made up. ----
+function readForm() {
+  const val = (id) => {
+    const v = $(id).value.trim();
+    return v === "" ? null : v;
+  };
+
+  const player = val("f-player");
+  if (!player) return { error: "Player is required." };
+
+  // "What I paid": allow "$45", "45.00", "1,200" or "45 dollars"
+  let paid = null;
+  const paidText = val("f-paid");
+  if (paidText) {
+    const cleaned = paidText.replace(/[$,\s]|dollars?/gi, "");
+    paid = Number(cleaned);
+    if (cleaned === "" || !isFinite(paid) || paid < 0) {
+      return { error: 'What I paid should be a number, like 45 or 45.00 (or leave it blank).' };
+    }
+  }
+
+  const condition = val("f-condition");
+  return {
+    card: {
+      player,
+      year: val("f-year"),
+      set_name: val("f-set"),
+      card_type: val("f-type"),
+      numbering: val("f-numbering"),
+      condition,
+      grade: condition === "graded" ? val("f-grade") : null,
+      paid,
+      status: $("f-status").value,
+      notes: val("f-notes"),
+    },
+  };
+}
+
+// ---- Save a new card ----
+$("card-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const { card, error } = readForm();
+  if (error) {
+    setMsg($("form-msg"), error, "error");
+    $("form-msg").scrollIntoView({ block: "center" });
+    return;
+  }
+
+  $("save-btn").disabled = true;
+  setMsg($("form-msg"), "Saving...");
+
+  // 1. Save the card
+  const { data: saved, error: saveError } = await db
+    .from("cards").insert(card).select().single();
+  if (saveError) {
+    $("save-btn").disabled = false;
+    setMsg($("form-msg"), "Could not save: " + saveError.message, "error");
+    return;
+  }
+
+  // 2. Upload any photos, then save their paths on the card
+  let photoProblem = "";
+  const photoPaths = {};
+  for (const side of ["front", "back"]) {
+    if (!chosenPhotos[side]) continue;
+    setMsg($("form-msg"), `Uploading ${side} photo...`);
+    try {
+      photoPaths["photo_" + side] = await uploadPhoto(saved.id, side, chosenPhotos[side]);
+    } catch (err) {
+      photoProblem += ` The ${side} photo did not upload (${err.message || "unknown error"}).`;
+    }
+  }
+  if (Object.keys(photoPaths).length) {
+    const { error: photoErr } = await db.from("cards").update(photoPaths).eq("id", saved.id);
+    if (photoErr) photoProblem += " Could not link photos: " + photoErr.message;
+  }
+
+  $("save-btn").disabled = false;
+  if (photoProblem) {
+    alert("The card was saved." + photoProblem + " You can add photos later from the card's page.");
+  }
+  resetForm();
+  history.back(); // back to the list
+  loadCards();
+});
+
 // ---- React whenever the user signs in or out ----
+let appStarted = false; // true once the list has been shown after signing in
 db.auth.onAuthStateChange((event, session) => {
   if (event === "PASSWORD_RECOVERY") settingPassword = true;
+  userId = session ? session.user.id : null;
   if (session) {
     $("signout-btn").hidden = false;
     if (settingPassword) {
       showScreen("newpass");
-    } else if ($("screen-list").hidden) {
+    } else if (!appStarted) {
+      appStarted = true;
       showScreen("list");
       loadCards();
     }
   } else {
     $("signout-btn").hidden = true;
     settingPassword = false;
+    appStarted = false;
     $("login-password").value = "";
     setMsg($("login-msg"), "");
     showScreen("login");

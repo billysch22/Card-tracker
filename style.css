@@ -109,3 +109,21 @@ button:disabled { opacity: 0.6; }
   text-decoration: underline; font-weight: 600;
   min-height: 48px; padding: 8px 0; margin-top: 8px;
 }
+
+/* ---------- Add / edit form ---------- */
+h3 { font-size: 1.2rem; margin: 28px 0 8px; }
+.req { font-weight: 400; color: var(--muted); }
+.back-btn { margin-bottom: 8px; }
+.photo-pickers { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.photo-picker { display: flex; flex-direction: column; align-items: stretch; }
+.photo-preview {
+  width: 100%; aspect-ratio: 5 / 7; object-fit: contain;
+  background: var(--card); border: 2px solid var(--border); border-radius: 10px;
+  margin-bottom: 8px;
+}
+.btn-photo {
+  display: flex; align-items: center; justify-content: center;
+  min-height: 54px; margin: 0; padding: 8px;
+  border: 2px dashed var(--border); border-radius: 10px;
+  background: var(--card); text-align: center; cursor: pointer;
+}
