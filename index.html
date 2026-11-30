@@ -66,6 +66,38 @@
       <ul id="card-list" class="card-list"></ul>
     </section>
 
+    <!-- Screen 4: Card detail -->
+    <section id="screen-detail" class="screen" hidden>
+      <button type="button" class="btn-small back-btn">&larr; Back</button>
+      <h2 id="d-player"></h2>
+
+      <div class="photo-pickers">
+        <figure class="detail-photo" data-side="front">
+          <a target="_blank" rel="noopener" hidden><img alt="Front of card"></a>
+          <div class="no-photo">No front photo</div>
+          <figcaption>Front</figcaption>
+        </figure>
+        <figure class="detail-photo" data-side="back">
+          <a target="_blank" rel="noopener" hidden><img alt="Back of card"></a>
+          <div class="no-photo">No back photo</div>
+          <figcaption>Back</figcaption>
+        </figure>
+      </div>
+
+      <label for="d-status">Status</label>
+      <select id="d-status">
+        <option value="collection">Collection</option>
+        <option value="for sale">For sale</option>
+        <option value="sold">Sold</option>
+      </select>
+      <p id="detail-msg" class="msg" role="status"></p>
+
+      <dl id="d-fields" class="fields"></dl>
+
+      <button type="button" id="edit-btn" class="btn-primary">Edit card or photos</button>
+      <button type="button" id="delete-btn" class="btn-danger">Delete card</button>
+    </section>
+
     <!-- Screen 3: Add card (step 5 reuses this form for editing) -->
     <section id="screen-form" class="screen" hidden>
       <button type="button" class="btn-small back-btn">&larr; Back</button>
@@ -119,14 +151,14 @@
         <div class="photo-pickers">
           <div class="photo-picker" data-side="front">
             <img class="photo-preview" alt="Front photo preview" hidden>
-            <label class="btn-photo">Front photo
+            <label class="btn-photo"><span class="photo-label">Front photo</span>
               <input type="file" accept="image/*" class="photo-input" hidden>
             </label>
             <button type="button" class="btn-link photo-clear" hidden>Remove</button>
           </div>
           <div class="photo-picker" data-side="back">
             <img class="photo-preview" alt="Back photo preview" hidden>
-            <label class="btn-photo">Back photo
+            <label class="btn-photo"><span class="photo-label">Back photo</span>
               <input type="file" accept="image/*" class="photo-input" hidden>
             </label>
             <button type="button" class="btn-link photo-clear" hidden>Remove</button>

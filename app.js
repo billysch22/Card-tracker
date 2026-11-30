@@ -171,17 +171,164 @@ function statusLabel(s) {
 $("search").addEventListener("input", renderList);
 $("status-filter").addEventListener("change", renderList);
 
-// Placeholder: the detail screen is built in step 5
+// Tap a card to open its detail screen
 $("card-list").addEventListener("click", (e) => {
   const row = e.target.closest(".card-row");
-  if (row) alert("The card detail screen comes in step 5.");
+  if (row) openDetail(row.dataset.id);
+});
+
+// ============================================================
+// CARD DETAIL
+// ============================================================
+let currentCard = null; // the card being viewed
+
+function openDetail(id) {
+  currentCard = allCards.find((c) => c.id === id);
+  if (!currentCard) return;
+  history.pushState({ screen: "detail" }, "");
+  renderDetail();
+  showScreen("detail");
+}
+
+// Get a temporary link (good for 1 hour) to view a private photo
+const photoLinks = {}; // remembers links so we don't ask again every time
+async function photoUrl(path) {
+  const saved = photoLinks[path];
+  if (saved && saved.expires > Date.now()) return saved.url;
+  const { data, error } = await db.storage.from("card-photos").createSignedUrl(path, 3600);
+  if (error) return null;
+  photoLinks[path] = { url: data.signedUrl, expires: Date.now() + 50 * 60 * 1000 };
+  return data.signedUrl;
+}
+
+function renderDetail() {
+  const c = currentCard;
+  $("d-player").textContent = c.player;
+  $("d-status").value = c.status;
+  setMsg($("detail-msg"), "");
+
+  // Every field. Blank ones show a dash; nothing is filled in for you.
+  const rows = [
+    ["Year", c.year],
+    ["Set", c.set_name],
+    ["Card type", c.card_type],
+    ["Numbering", c.numbering],
+    ["Raw or graded", c.condition === "graded" ? "Graded" : c.condition === "raw" ? "Raw" : null],
+  ];
+  if (c.condition === "graded") rows.push(["Grade", c.grade]);
+  rows.push(
+    ["What I paid", c.paid === null ? null : "$" + Number(c.paid).toFixed(2)],
+    ["Notes", c.notes],
+    ["Added", new Date(c.created_at).toLocaleDateString()]
+  );
+
+  const dl = $("d-fields");
+  dl.innerHTML = "";
+  for (const [label, value] of rows) {
+    const dt = document.createElement("dt");
+    dt.textContent = label;
+    const dd = document.createElement("dd");
+    dd.textContent = value === null || value === "" ? "—" : value;
+    if (value === null || value === "") dd.className = "blank";
+    dl.append(dt, dd);
+  }
+
+  // Photos
+  for (const side of ["front", "back"]) {
+    const fig = document.querySelector(`.detail-photo[data-side="${side}"]`);
+    const link = fig.querySelector("a");
+    const empty = fig.querySelector(".no-photo");
+    const path = c["photo_" + side];
+    link.hidden = true;
+    empty.hidden = false;
+    empty.textContent = path ? "Loading..." : `No ${side} photo`;
+    if (!path) continue;
+    photoUrl(path).then((url) => {
+      if (currentCard !== c) return; // you moved to another card meanwhile
+      if (!url) { empty.textContent = "Photo could not load"; return; }
+      link.href = url;
+      link.querySelector("img").src = url;
+      link.hidden = false;
+      empty.hidden = true;
+    });
+  }
+}
+
+// Change status right from the detail screen
+$("d-status").addEventListener("change", async () => {
+  const newStatus = $("d-status").value;
+  setMsg($("detail-msg"), "Saving...");
+  const { error } = await db.from("cards").update({ status: newStatus }).eq("id", currentCard.id);
+  if (error) {
+    $("d-status").value = currentCard.status; // put it back
+    setMsg($("detail-msg"), "Could not change status: " + error.message, "error");
+    return;
+  }
+  currentCard.status = newStatus;
+  const inList = allCards.find((x) => x.id === currentCard.id);
+  if (inList) inList.status = newStatus;
+  setMsg($("detail-msg"), "Status saved.", "ok");
+  renderList();
+});
+
+// Delete, after asking first
+$("delete-btn").addEventListener("click", async () => {
+  const c = currentCard;
+  if (!confirm(`Delete "${c.player}"?\n\nThis removes the card and its photos for good.`)) return;
+
+  const { error } = await db.from("cards").delete().eq("id", c.id);
+  if (error) {
+    setMsg($("detail-msg"), "Could not delete: " + error.message, "error");
+    return;
+  }
+  const photos = [c.photo_front, c.photo_back].filter(Boolean);
+  if (photos.length) await db.storage.from("card-photos").remove(photos);
+
+  currentCard = null;
+  history.back(); // back to the list
+  loadCards();
+});
+
+// Edit: open the same form used for adding, filled in with this card
+$("edit-btn").addEventListener("click", () => {
+  const c = currentCard;
+  resetForm();
+  editingCard = c;
+  $("form-title").textContent = "Edit card";
+  $("save-btn").textContent = "Save changes";
+
+  $("f-player").value = c.player || "";
+  $("f-year").value = c.year || "";
+  $("f-set").value = c.set_name || "";
+  $("f-type").value = c.card_type || "";
+  $("f-numbering").value = c.numbering || "";
+  $("f-condition").value = c.condition || "";
+  $("grade-wrap").hidden = c.condition !== "graded";
+  $("f-grade").value = c.grade || "";
+  $("f-paid").value = c.paid === null ? "" : String(c.paid);
+  $("f-status").value = c.status;
+  $("f-notes").value = c.notes || "";
+
+  for (const side of ["front", "back"]) {
+    const path = c["photo_" + side];
+    if (path) photoUrl(path).then((url) => {
+      if (editingCard === c && !chosenPhotos[side] && !removedPhotos[side]) {
+        setPhotoPreview(side, null, url);
+      }
+    });
+  }
+
+  history.pushState({ screen: "form" }, "");
+  showScreen("form");
 });
 
 // ============================================================
 // ADD CARD FORM
 // ============================================================
 let userId = null;                         // set when you sign in
-const chosenPhotos = { front: null, back: null }; // photos picked but not uploaded yet
+const chosenPhotos = { front: null, back: null };   // photos picked but not uploaded yet
+const removedPhotos = { front: false, back: false }; // existing photos you tapped "Remove" on
+let editingCard = null; // null = adding a new card; otherwise the card being edited
 
 // Open the form (from the "+ Add card" button)
 $("add-btn").addEventListener("click", () => {
@@ -194,15 +341,28 @@ $("add-btn").addEventListener("click", () => {
 document.querySelectorAll(".back-btn").forEach((b) =>
   b.addEventListener("click", () => history.back())
 );
-window.addEventListener("popstate", () => {
-  if (userId) showScreen("list");
+window.addEventListener("popstate", (e) => {
+  if (!userId) return;
+  const screen = e.state && e.state.screen;
+  if (screen === "detail" && currentCard) {
+    renderDetail();
+    showScreen("detail");
+  } else {
+    showScreen("list");
+  }
 });
 
 function resetForm() {
   $("card-form").reset();
+  editingCard = null;
+  $("form-title").textContent = "Add card";
+  $("save-btn").textContent = "Save card";
   $("grade-wrap").hidden = true;
   setMsg($("form-msg"), "");
-  for (const side of ["front", "back"]) setPhotoPreview(side, null);
+  for (const side of ["front", "back"]) {
+    setPhotoPreview(side, null);
+    removedPhotos[side] = false;
+  }
 }
 
 // Only show the Grade box when "Graded" is picked
@@ -215,29 +375,40 @@ function picker(side) {
   return document.querySelector(`.photo-picker[data-side="${side}"]`);
 }
 
-function setPhotoPreview(side, file) {
+// Show a newly picked photo (file), or a saved photo (existingUrl), or nothing
+function setPhotoPreview(side, file, existingUrl = null) {
   const p = picker(side);
   const img = p.querySelector(".photo-preview");
   chosenPhotos[side] = file;
-  if (img.src) URL.revokeObjectURL(img.src);
+  if (img.src.startsWith("blob:")) URL.revokeObjectURL(img.src);
   if (file) {
     img.src = URL.createObjectURL(file);
-    img.hidden = false;
+  } else if (existingUrl) {
+    img.src = existingUrl;
   } else {
     img.removeAttribute("src");
-    img.hidden = true;
     p.querySelector(".photo-input").value = "";
   }
-  p.querySelector(".photo-clear").hidden = !file;
+  const showing = Boolean(file || existingUrl);
+  img.hidden = !showing;
+  p.querySelector(".photo-clear").hidden = !showing;
+  const label = side === "front" ? "Front photo" : "Back photo";
+  p.querySelector(".photo-label").textContent = showing ? "Replace " + label.toLowerCase() : label;
 }
 
 for (const side of ["front", "back"]) {
   const p = picker(side);
   p.querySelector(".photo-input").addEventListener("change", (e) => {
     const file = e.target.files[0];
-    if (file) setPhotoPreview(side, file);
+    if (file) {
+      setPhotoPreview(side, file);
+      removedPhotos[side] = false;
+    }
   });
-  p.querySelector(".photo-clear").addEventListener("click", () => setPhotoPreview(side, null));
+  p.querySelector(".photo-clear").addEventListener("click", () => {
+    setPhotoPreview(side, null);
+    removedPhotos[side] = true;
+  });
 }
 
 // Shrink a photo to max 1600px wide/tall and save as JPEG (faster upload, less storage)
@@ -311,7 +482,7 @@ function readForm() {
   };
 }
 
-// ---- Save a new card ----
+// ---- Save (new card or edits) ----
 $("card-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const { card, error } = readForm();
@@ -323,39 +494,57 @@ $("card-form").addEventListener("submit", async (e) => {
 
   $("save-btn").disabled = true;
   setMsg($("form-msg"), "Saving...");
+  const editing = editingCard;
 
-  // 1. Save the card
-  const { data: saved, error: saveError } = await db
-    .from("cards").insert(card).select().single();
+  // 1. Save the card's text fields
+  const query = editing
+    ? db.from("cards").update(card).eq("id", editing.id)
+    : db.from("cards").insert(card);
+  const { data: saved, error: saveError } = await query.select().single();
   if (saveError) {
     $("save-btn").disabled = false;
     setMsg($("form-msg"), "Could not save: " + saveError.message, "error");
     return;
   }
 
-  // 2. Upload any photos, then save their paths on the card
+  // 2. Photos: upload new ones, and note old ones to clean up
   let photoProblem = "";
   const photoPaths = {};
+  const oldFiles = [];
   for (const side of ["front", "back"]) {
-    if (!chosenPhotos[side]) continue;
-    setMsg($("form-msg"), `Uploading ${side} photo...`);
-    try {
-      photoPaths["photo_" + side] = await uploadPhoto(saved.id, side, chosenPhotos[side]);
-    } catch (err) {
-      photoProblem += ` The ${side} photo did not upload (${err.message || "unknown error"}).`;
+    const oldPath = editing ? editing["photo_" + side] : null;
+    if (chosenPhotos[side]) {
+      setMsg($("form-msg"), `Uploading ${side} photo...`);
+      try {
+        photoPaths["photo_" + side] = await uploadPhoto(saved.id, side, chosenPhotos[side]);
+        if (oldPath) oldFiles.push(oldPath); // replaced
+      } catch (err) {
+        photoProblem += ` The ${side} photo did not upload (${err.message || "unknown error"}).`;
+      }
+    } else if (removedPhotos[side] && oldPath) {
+      photoPaths["photo_" + side] = null; // removed
+      oldFiles.push(oldPath);
     }
   }
+  let finalCard = saved;
   if (Object.keys(photoPaths).length) {
-    const { error: photoErr } = await db.from("cards").update(photoPaths).eq("id", saved.id);
-    if (photoErr) photoProblem += " Could not link photos: " + photoErr.message;
+    const { data, error: photoErr } = await db
+      .from("cards").update(photoPaths).eq("id", saved.id).select().single();
+    if (photoErr) {
+      photoProblem += " Could not link photos: " + photoErr.message;
+    } else {
+      finalCard = data;
+      if (oldFiles.length) await db.storage.from("card-photos").remove(oldFiles);
+    }
   }
 
   $("save-btn").disabled = false;
   if (photoProblem) {
-    alert("The card was saved." + photoProblem + " You can add photos later from the card's page.");
+    alert("The card was saved." + photoProblem + " You can try the photo again with Edit.");
   }
+  if (editing) currentCard = finalCard; // so the detail screen shows the changes
   resetForm();
-  history.back(); // back to the list
+  history.back(); // back to the detail screen (edit) or the list (add)
   loadCards();
 });
 

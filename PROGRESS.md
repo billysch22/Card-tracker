@@ -15,10 +15,11 @@ Live site: https://billysch22.github.io/Card-tracker/  (GitHub Pages, main branc
 4. **Add card form** – all fields, Grade only shows when Graded, optional front/back photos
    (shrunk to JPEG, uploaded to `card-photos/<user id>/...`). *Not yet tested by owner.*
 
+5. **Card detail screen** – all fields (blank shows a dash), photos via 1-hour signed links,
+   status change saves instantly, Edit reuses the add form (replace/remove photos, old files
+   cleaned up), Delete asks to confirm and removes photos too. *Not yet tested by owner.*
+
 ## Still to do
-5. **Card detail screen** – show everything, edit (reuse the add form), change status,
-   add/replace photos (signed URLs to view), delete with confirmation.
-   Tapping a list row currently shows a placeholder alert.
 6. **PWA + README** – manifest, icon, home-screen setup; plain-English README
    (run locally, put online free).
 
