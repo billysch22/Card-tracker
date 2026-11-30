@@ -19,12 +19,15 @@ Live site: https://billysch22.github.io/Card-tracker/  (GitHub Pages, main branc
    status change saves instantly, Edit reuses the add form (replace/remove photos, old files
    cleaned up), Delete asks to confirm and removes photos too. *Not yet tested by owner.*
 
-## Still to do
-6. **PWA + README** – manifest, icon, home-screen setup; plain-English README
-   (run locally, put online free).
+6. **Home screen + README** – `manifest.webmanifest`, icons in `icons/`, iPhone meta tags,
+   plain-English `README.md`. No service worker (keeps updates simple; can add offline later).
+
+**Version one is complete.** Ideas for later versions: price lookups, eBay, alerts, AI
+(owner said not in v1).
 
 ## Owner to-dos
 - Turn off "Allow new users to sign up" in Supabase (Authentication > Sign In / Providers).
+- `setup.sql` now includes a GRANT line; already run by hand in Supabase.
 - Delete the password SQL query from the Supabase SQL Editor history.
 
 ## Rules for version one
