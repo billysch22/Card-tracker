@@ -77,3 +77,29 @@ button:disabled { opacity: 0.6; }
 .msg { font-weight: 600; min-height: 1.4em; }
 .msg.error { color: var(--danger); }
 .msg.ok { color: var(--ok); }
+
+/* ---------- Collection list ---------- */
+.list-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.list-head h2 { margin: 0; }
+.btn-add {
+  min-height: 50px; padding: 0 18px; border: none;
+  background: var(--accent); color: var(--accent-text);
+  font-weight: 700; font-size: 1.05rem; white-space: nowrap;
+}
+.card-list { list-style: none; padding: 0; margin: 16px 0 0; }
+.card-row {
+  display: block; width: 100%; text-align: left;
+  background: var(--card); color: var(--text);
+  border: 2px solid var(--border); border-radius: 12px;
+  padding: 14px; margin-bottom: 12px; min-height: 64px;
+}
+.card-row .player { font-size: 1.2rem; font-weight: 700; display: block; }
+.card-row .details { color: var(--muted); display: block; margin-top: 4px; }
+.tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.tag {
+  font-size: 0.9rem; font-weight: 700; padding: 3px 10px;
+  border-radius: 999px; border: 2px solid var(--border);
+}
+.tag.status-collection { border-color: var(--accent); }
+.tag.status-for-sale   { border-color: #c77700; }
+.tag.status-sold       { border-color: var(--muted); }

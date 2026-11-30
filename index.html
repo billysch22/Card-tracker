@@ -34,11 +34,28 @@
       <p id="login-msg" class="msg" role="status"></p>
     </section>
 
-    <!-- Screen 2: Collection list (built in step 3) -->
+    <!-- Screen 2: Collection list -->
     <section id="screen-list" class="screen" hidden>
-      <h2>My collection</h2>
-      <p>You're signed in as <strong id="user-email"></strong>.</p>
+      <div class="list-head">
+        <h2 id="card-count">My collection</h2>
+        <button id="add-btn" class="btn-add" type="button">+ Add card</button>
+      </div>
+
+      <label for="search">Search</label>
+      <input id="search" type="search" placeholder="Player, year, set, notes..." autocomplete="off">
+
+      <label for="status-filter">Show</label>
+      <select id="status-filter">
+        <option value="all">All cards</option>
+        <option value="collection">Collection</option>
+        <option value="for sale">For sale</option>
+        <option value="sold">Sold</option>
+      </select>
+
+      <p id="list-msg" class="msg" role="status"></p>
+      <ul id="card-list" class="card-list"></ul>
     </section>
+
   </main>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
