@@ -24,6 +24,14 @@ function setMsg(el, text, kind = "") {
 // ============================================================
 // LOGIN
 // ============================================================
+// Check that the browser lets us save the login on this device
+try {
+  localStorage.setItem("storageTest", "1");
+  localStorage.removeItem("storageTest");
+} catch (_) {
+  $("storage-warning").hidden = false;
+}
+
 // Remember the email so it survives the page reloading while you check Mail
 try { $("login-email").value = localStorage.getItem("loginEmail") || ""; } catch (_) {}
 
