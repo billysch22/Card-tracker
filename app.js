@@ -119,6 +119,8 @@ function renderList() {
       ? `${total} card${total === 1 ? "" : "s"}`
       : `${shown.length} of ${total} cards`;
 
+  renderTotals(shown);
+
   const list = $("card-list");
   list.innerHTML = "";
 
@@ -150,11 +152,60 @@ function renderList() {
     if (c.condition === "graded") addTag(tags, c.grade ? c.grade : "Graded");
     if (c.condition === "raw") addTag(tags, "Raw");
     addTag(tags, statusLabel(c.status), "status-" + c.status.replace(" ", "-"));
+    if (c.status === "for sale" && c.asking_price !== null) addTag(tags, "Asking " + dollars(c.asking_price));
+    if (c.status === "sold" && c.sold_price !== null) addTag(tags, "Sold " + dollars(c.sold_price));
 
     row.append(player, details, tags);
     li.append(row);
     list.append(li);
   }
+}
+
+// ---- Money helpers ----
+function dollars(n) {
+  if (n === null || n === undefined) return null;
+  return "$" + Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+function signedDollars(n) {
+  return (n < 0 ? "-" : "+") + dollars(Math.abs(n));
+}
+
+// Profit on a sold card = sold for - fees - what you paid.
+// Only worked out when both "sold for" and "what I paid" are filled in. Blank fees count as $0.
+function profit(c) {
+  if (c.status !== "sold" || c.sold_price === null || c.paid === null) return null;
+  return Number(c.sold_price) - Number(c.sold_fees || 0) - Number(c.paid);
+}
+
+// Totals line under the count, for the cards currently showing
+function renderTotals(cards) {
+  const el = $("totals");
+  el.innerHTML = "";
+  const paidCards = cards.filter((c) => c.paid !== null);
+  const soldCards = cards.filter((c) => c.status === "sold" && c.sold_price !== null);
+  const profitCards = cards.filter((c) => profit(c) !== null);
+  const sum = (list, f) => list.reduce((t, c) => t + f(c), 0);
+
+  const parts = [];
+  if (paidCards.length) parts.push(["Paid", dollars(sum(paidCards, (c) => Number(c.paid)))]);
+  if (soldCards.length) parts.push(["Sold", dollars(sum(soldCards, (c) => Number(c.sold_price)))]);
+  parts.forEach(([label, value], i) => {
+    if (i) el.append(" · ");
+    const b = document.createElement("strong");
+    b.textContent = value;
+    el.append(label + " ", b);
+  });
+  if (profitCards.length) {
+    const p = sum(profitCards, profit);
+    el.append(" · Profit ");
+    const span = document.createElement("span");
+    span.className = p >= 0 ? "gain" : "loss";
+    span.textContent = signedDollars(p);
+    el.append(span);
+  }
+  // Be upfront when some sold cards can't be counted
+  const missing = cards.filter((c) => c.status === "sold" && profit(c) === null).length;
+  if (missing) el.append(` (${missing} sold card${missing === 1 ? "" : "s"} missing a price, not in profit)`);
 }
 
 function addTag(parent, text, extraClass = "") {
@@ -217,7 +268,19 @@ function renderDetail() {
   ];
   if (c.condition === "graded") rows.push(["Grade", c.grade]);
   rows.push(
-    ["What I paid", c.paid === null ? null : "$" + Number(c.paid).toFixed(2)],
+    ["What I paid", dollars(c.paid)]
+  );
+  if (c.status !== "collection") rows.push(["Asking price", dollars(c.asking_price)]);
+  if (c.status === "sold") {
+    rows.push(
+      ["Sold for", dollars(c.sold_price)],
+      ["Sold on", c.sold_date ? new Date(c.sold_date + "T12:00").toLocaleDateString() : null],
+      ["Fees & shipping", dollars(c.sold_fees)]
+    );
+    const p = profit(c);
+    rows.push(["Profit", p === null ? null : { text: signedDollars(p), cls: p >= 0 ? "gain" : "loss" }]);
+  }
+  rows.push(
     ["Notes", c.notes],
     ["Added", new Date(c.created_at).toLocaleDateString()]
   );
@@ -228,8 +291,15 @@ function renderDetail() {
     const dt = document.createElement("dt");
     dt.textContent = label;
     const dd = document.createElement("dd");
-    dd.textContent = value === null || value === "" ? "—" : value;
-    if (value === null || value === "") dd.className = "blank";
+    if (value === null || value === "") {
+      dd.textContent = "—";
+      dd.className = "blank";
+    } else if (typeof value === "object") {
+      dd.textContent = value.text; // e.g. profit, shown green or red
+      dd.className = value.cls;
+    } else {
+      dd.textContent = value;
+    }
     dl.append(dt, dd);
   }
 
@@ -267,7 +337,11 @@ $("d-status").addEventListener("change", async () => {
   currentCard.status = newStatus;
   const inList = allCards.find((x) => x.id === currentCard.id);
   if (inList) inList.status = newStatus;
-  setMsg($("detail-msg"), "Status saved.", "ok");
+  renderDetail(); // show or hide the sale rows for the new status
+  setMsg($("detail-msg"),
+    newStatus === "sold" ? "Status saved. Tap Edit to add what it sold for."
+    : newStatus === "for sale" ? "Status saved. Tap Edit to add an asking price."
+    : "Status saved.", "ok");
   renderList();
 });
 
@@ -307,6 +381,11 @@ $("edit-btn").addEventListener("click", () => {
   $("f-grade").value = c.grade || "";
   $("f-paid").value = c.paid === null ? "" : String(c.paid);
   $("f-status").value = c.status;
+  $("f-asking").value = c.asking_price === null ? "" : String(c.asking_price);
+  $("f-sold-price").value = c.sold_price === null ? "" : String(c.sold_price);
+  $("f-sold-date").value = c.sold_date || "";
+  $("f-sold-fees").value = c.sold_fees === null ? "" : String(c.sold_fees);
+  updateSaleBoxes();
   $("f-notes").value = c.notes || "";
 
   for (const side of ["front", "back"]) {
@@ -358,12 +437,21 @@ function resetForm() {
   $("form-title").textContent = "Add card";
   $("save-btn").textContent = "Save card";
   $("grade-wrap").hidden = true;
+  updateSaleBoxes();
   setMsg($("form-msg"), "");
   for (const side of ["front", "back"]) {
     setPhotoPreview(side, null);
     removedPhotos[side] = false;
   }
 }
+
+// Show the sale boxes that fit the status
+function updateSaleBoxes() {
+  const status = $("f-status").value;
+  $("asking-wrap").hidden = status === "collection";
+  $("sold-wrap").hidden = status !== "sold";
+}
+$("f-status").addEventListener("change", updateSaleBoxes);
 
 // Only show the Grade box when "Graded" is picked
 $("f-condition").addEventListener("change", () => {
@@ -454,15 +542,28 @@ function readForm() {
   const player = val("f-player");
   if (!player) return { error: "Player is required." };
 
-  // "What I paid": allow "$45", "45.00", "1,200" or "45 dollars"
-  let paid = null;
-  const paidText = val("f-paid");
-  if (paidText) {
-    const cleaned = paidText.replace(/[$,\s]|dollars?/gi, "");
-    paid = Number(cleaned);
-    if (cleaned === "" || !isFinite(paid) || paid < 0) {
-      return { error: 'What I paid should be a number, like 45 or 45.00 (or leave it blank).' };
+  // Money boxes: allow "$45", "45.00", "1,200" or "45 dollars". Blank stays blank.
+  const money = (id, label) => {
+    const text = val(id);
+    if (!text) return null;
+    const cleaned = text.replace(/[$,\s]|dollars?/gi, "");
+    const n = Number(cleaned);
+    if (cleaned === "" || !isFinite(n) || n < 0) {
+      throw `${label} should be a number, like 45 or 45.00 (or leave it blank).`;
     }
+    return n;
+  };
+
+  const status = $("f-status").value;
+  let paid, asking_price, sold_price, sold_fees;
+  try {
+    paid = money("f-paid", "What I paid");
+    // Only keep the sale boxes that are showing for this status
+    asking_price = status === "collection" ? null : money("f-asking", "Asking price");
+    sold_price = status === "sold" ? money("f-sold-price", "Sold for") : null;
+    sold_fees = status === "sold" ? money("f-sold-fees", "Fees & shipping") : null;
+  } catch (message) {
+    return { error: message };
   }
 
   const condition = val("f-condition");
@@ -476,7 +577,11 @@ function readForm() {
       condition,
       grade: condition === "graded" ? val("f-grade") : null,
       paid,
-      status: $("f-status").value,
+      status,
+      asking_price,
+      sold_price,
+      sold_date: status === "sold" ? val("f-sold-date") : null,
+      sold_fees,
       notes: val("f-notes"),
     },
   };

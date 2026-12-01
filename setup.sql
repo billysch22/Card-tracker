@@ -25,6 +25,12 @@ create table if not exists public.cards (
   created_at   timestamptz not null default now()
 );
 
+-- Version 2: sales tracking (safe to run again)
+alter table public.cards add column if not exists asking_price numeric(10, 2); -- price when for sale
+alter table public.cards add column if not exists sold_price   numeric(10, 2); -- what it sold for
+alter table public.cards add column if not exists sold_date    date;           -- when it sold
+alter table public.cards add column if not exists sold_fees    numeric(10, 2); -- fees + shipping on the sale
+
 create index if not exists cards_user_id_idx on public.cards (user_id);
 
 -- Let signed-in users use the table at all (newer Supabase projects

@@ -146,3 +146,9 @@ h3 { font-size: 1.2rem; margin: 28px 0 8px; }
   background: transparent; color: var(--danger);
   border: 2px solid var(--danger); font-weight: 700; font-size: 1.1rem;
 }
+
+/* ---------- v2: sales ---------- */
+.totals { color: var(--muted); font-weight: 600; margin: 6px 0 0; }
+.totals strong { color: var(--text); }
+.gain { color: var(--ok); font-weight: 700; }
+.loss { color: var(--danger); font-weight: 700; }

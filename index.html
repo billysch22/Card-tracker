@@ -61,6 +61,7 @@
         <h2 id="card-count">My collection</h2>
         <button id="add-btn" class="btn-add" type="button">+ Add card</button>
       </div>
+      <p id="totals" class="totals"></p>
 
       <label for="search">Search</label>
       <input id="search" type="search" placeholder="Player, year, set, notes..." autocomplete="off">
@@ -154,6 +155,20 @@
           <option value="for sale">For sale</option>
           <option value="sold">Sold</option>
         </select>
+
+        <div id="asking-wrap" hidden>
+          <label for="f-asking">Asking price ($)</label>
+          <input id="f-asking" type="text" autocomplete="off" placeholder="e.g. 150">
+        </div>
+
+        <div id="sold-wrap" hidden>
+          <label for="f-sold-price">Sold for ($)</label>
+          <input id="f-sold-price" type="text" autocomplete="off" placeholder="e.g. 175">
+          <label for="f-sold-date">Sold on</label>
+          <input id="f-sold-date" type="date">
+          <label for="f-sold-fees">Fees &amp; shipping ($)</label>
+          <input id="f-sold-fees" type="text" autocomplete="off" placeholder="e.g. 22.50">
+        </div>
 
         <label for="f-notes">Notes</label>
         <textarea id="f-notes" autocapitalize="sentences"></textarea>
